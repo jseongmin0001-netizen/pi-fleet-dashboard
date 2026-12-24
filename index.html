@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Homelab Fleet Dashboard</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --surface: #121a2f;
+    --surface-2: #18233f;
+    --border: #253459;
+    --text: #e8eefc;
+    --muted: #8ea0c7;
+    --accent: #5da0ff;
+    --accent-soft: rgba(93, 160, 255, 0.14);
+    --green: #2ee59d;
+    --green-soft: rgba(46, 229, 157, 0.14);
+    --amber: #ffb84d;
+    --amber-soft: rgba(255, 184, 77, 0.14);
+    --red: #ff6b7a;
+    --red-soft: rgba(255, 107, 122, 0.14);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", Roboto, sans-serif;
+    background: radial-gradient(circle at top right, #142142 0%, var(--bg) 48%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px 16px 48px;
+    line-height: 1.45;
+  }
+
+  .container { max-width: 1120px; margin: 0 auto; }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .logo {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, #4b8dff, #2ee59d);
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 18px; color: #081020;
+    box-shadow: 0 8px 24px rgba(75, 141, 255, 0.28);
+  }
+
+  h1 { font-size: 1.28rem; font-weight: 700; letter-spacing: -0.02em; }
+  .subtitle { font-size: 0.82rem; color: var(--muted); }
+
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  button, .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  button:hover, .btn:hover { border-color: var(--accent); background: var(--surface-2); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #071226; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.active { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .stat-label { font-size: 0.78rem; color: var(--muted); }
+  .stat-value { font-size: 1.15rem; font-weight: 700; }
+
+  .banner {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .banner.warn { border-left-color: var(--amber); color: #ffd799; }
+  .banner.error { border-left-color: var(--red); color: #ffb3bc; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    background: linear-gradient(180deg, rgba(24, 35, 63, 0.72), rgba(18, 26, 47, 0.96));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+  }
+
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .device-title { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.01em; }
+  .device-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+  .badge {
+    font-size: 0.72rem; font-weight: 700; padding: 4px 10px;
+    border-radius: 999px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .badge.online { background: var(--green-soft); color: var(--green); }
+  .badge.stale { background: var(--amber-soft); color: var(--amber); }
+  .badge.offline { background: var(--red-soft); color: var(--red); }
+
+  .ip-box {
+    background: rgba(8, 13, 28, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ip-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1.02rem; font-weight: 700; color: #fff;
+  }
+
+  .ssid-tag {
+    font-size: 0.74rem; color: var(--accent); background: var(--accent-soft);
+    padding: 3px 8px; border-radius: 8px; font-weight: 600;
+  }
+
+  .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .metric {
+    background: rgba(11, 16, 32, 0.45);
+    border: 1px solid rgba(37, 52, 89, 0.7);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .metric-k { font-size: 0.7rem; color: var(--muted); }
+  .metric-v {
+    font-size: 0.88rem; font-weight: 600; margin-top: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 7px; }
+  .actions button, .actions a { font-size: 0.76rem; padding: 6px 10px; border-radius: 9px; }
+
+  .card-foot {
+    border-top: 1px solid rgba(37, 52, 89, 0.65);
+    padding-top: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.72rem; color: var(--muted); gap: 8px; flex-wrap: wrap;
+  }
+
+  .file-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    background: rgba(142, 160, 199, 0.1);
+    padding: 2px 6px; border-radius: 6px;
+  }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 8, 18, 0.72);
+    backdrop-filter: blur(4px); display: none; place-items: center;
+    padding: 16px; z-index: 50;
+  }
+  .modal-backdrop.open { display: grid; }
+
+  .modal {
+    width: 100%; max-width: 440px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+  .modal h2 { font-size: 1.05rem; margin-bottom: 6px; }
+  .modal p { font-size: 0.8rem; color: var(--muted); margin-bottom: 14px; }
+
+  .field { margin-bottom: 12px; }
+  .field label {
+    display: block; font-size: 0.78rem; font-weight: 600;
+    color: var(--muted); margin-bottom: 5px;
+  }
+  .field input {
+    width: 100%; background: #0b1020; border: 1px solid var(--border);
+    color: var(--text); padding: 9px 11px; border-radius: 10px;
+    font-size: 0.86rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .field input:focus { outline: none; border-color: var(--accent); }
+
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1d2b4f; border: 1px solid var(--accent);
+    color: var(--text); padding: 8px 16px; border-radius: 999px;
+    font-size: 0.82rem; font-weight: 600; opacity: 0;
+    pointer-events: none; transition: all 0.2s ease; z-index: 60;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .empty {
+    grid-column: 1 / -1; text-align: center; padding: 40px 20px;
+    background: var(--surface); border: 1px dashed var(--border);
+    border-radius: var(--radius); color: var(--muted);
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">π</div>
+        <div>
+          <h1>Homelab Fleet Dashboard</h1>
+          <div class="subtitle">Gist <code>*_status.json</code> 자동 탐색 · 단일 HTML · Gist ID/토큰은 브라우저에만 저장</div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button id="demoBtn" title="샘플 기기 데이터 미리보기">미리보기 모드</button>
+        <button id="autoBtn" class="active">자동 갱신 (60s)</button>
+        <button id="refreshBtn">새로고침</button>
+        <button id="settingsBtn" class="primary">Gist 설정</button>
+      </div>
+    </header>
+
+    <section class="stats-row">
+      <div class="stat-pill">
+        <span class="stat-label">감지된 기기</span>
+        <span class="stat-value" id="statTotal">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Online (&lt; 5m)</span>
+        <span class="stat-value" style="color:var(--green)" id="statOnline">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Stale (5–15m)</span>
+        <span class="stat-value" style="color:var(--amber)" id="statStale">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Offline (&gt; 15m)</span>
+        <span class="stat-value" style="color:var(--red)" id="statOffline">0</span>
+      </div>
+    </section>
+
+    <div id="statusBanner" class="banner">
+      <span id="bannerText">불러오는 중...</span>
+      <span id="lastSync" style="font-family:monospace"></span>
+    </div>
+
+    <main id="cards" class="grid"></main>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal">
+      <h2>Gist 연결 설정</h2>
+      <p>Gist ID와 토큰은 이 기기의 브라우저 <code>localStorage</code>에만 저장되며, GitHub Pages 코드에는 전혀 포함되지 않습니다.</p>
+      <div class="field">
+        <label for="gistIdInput">Gist ID</label>
+        <input id="gistIdInput" type="text" placeholder="Secret Gist ID 붙여넣기" />
+      </div>
+      <div class="field">
+        <label for="tokenInput">GitHub Personal Access Token (<code>gist</code> 권한)</label>
+        <input id="tokenInput" type="password" placeholder="ghp_... (비공개 Gist일 때 권장)" />
+      </div>
+      <div class="modal-actions">
+        <button id="clearTokenBtn">모두 삭제</button>
+        <button id="cancelModalBtn">취소</button>
+        <button id="saveModalBtn" class="primary">저장 및 불러오기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const LS_GIST = "homelab_gist_id";
+  const LS_TOKEN = "homelab_gist_token";
+
+  const state = {
+    gistId: localStorage.getItem(LS_GIST) || "",
+    token: localStorage.getItem(LS_TOKEN) || "",
+    autoRefresh: true,
+    demo: false,
+    timer: null
+  };
+
+  const els = {
+    cards: document.getElementById("cards"),
+    banner: document.getElementById("statusBanner"),
+    bannerText: document.getElementById("bannerText"),
+    lastSync: document.getElementById("lastSync"),
+    statTotal: document.getElementById("statTotal"),
+    statOnline: document.getElementById("statOnline"),
+    statStale: document.getElementById("statStale"),
+    statOffline: document.getElementById("statOffline"),
+    demoBtn: document.getElementById("demoBtn"),
+    autoBtn: document.getElementById("autoBtn"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    settingsBtn: document.getElementById("settingsBtn"),
+    modalBackdrop: document.getElementById("modalBackdrop"),
+    gistIdInput: document.getElementById("gistIdInput"),
+    tokenInput: document.getElementById("tokenInput"),
+    saveModalBtn: document.getElementById("saveModalBtn"),
+    cancelModalBtn: document.getElementById("cancelModalBtn"),
+    clearTokenBtn: document.getElementById("clearTokenBtn"),
+    toast: document.getElementById("toast")
+  };
+
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => els.toast.classList.remove("show"), 1800);
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/[&<>"']/g, m => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]
+    ));
+  }
+
+  function copyText(text, label) {
+    navigator.clipboard?.writeText(text).then(
+      () => showToast(`${label} 복사됨`),
+      () => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(`${label} 복사됨`);
+      }
+    );
+  }
+
+  function getDemoData() {
+    const now = new Date();
+    const minAgo = m => new Date(now.getTime() - m * 60000).toISOString();
+    return [
+      {
+        file: "node_alpha_status.json",
+        data: {
+          hostname: "node-alpha",
+          device: "SBC Node A (8GB)",
+          os: "Linux (Debian)",
+          user: "user",
+          ip: "192.0.2.10",
+          ssid: "demo-wifi-5g",
+          temp: "45.0°C",
+          throttled: "0x0",
+          ram: "1.6 / 7.8 GiB",
+          disk: "18 / 128 GiB",
+          updated_at: minAgo(1),
+          services: { ssh: 22, vnc: 5900, ttyd: 7681 }
+        }
+      },
+      {
+        file: "node_beta_status.json",
+        data: {
+          hostname: "node-beta",
+          device: "SBC Node B (8GB)",
+          os: "Linux (Ubuntu LTS)",
+          user: "admin",
+          ip: "192.0.2.20",
+          ssid: "demo-wifi",
+          temp: "50.5°C",
+          throttled: "0x0",
+          ram: "2.3 / 7.8 GiB",
+          disk: "24 / 256 GiB",
+          updated_at: minAgo(7),
+          services: { ssh: 22, rdp: 3389, ttyd: 7681 }
+        }
+      },
+      {
+        file: "router_demo_status.json",
+        data: {
+          hostname: "router-lab",
+          device: "Travel Router",
+          os: "Router OS",
+          user: "root",
+          ip: "198.51.100.1",
+          ssid: "demo-ap",
+          ram: "64 / 128 MiB",
+          updated_at: minAgo(32),
+          services: { ssh: 22, http: 80 }
+        }
+      }
+    ];
+  }
+
+  function parseStatus(updatedAt) {
+    if (!updatedAt) return { cls: "offline", label: "Unknown", age: "시간 정보 없음" };
+    let normalized = String(updatedAt).trim();
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(normalized)) {
+      normalized = normalized.replace(" ", "T");
+    }
+    const ts = Date.parse(normalized);
+    if (Number.isNaN(ts)) return { cls: "offline", label: "Unknown", age: updatedAt };
+    const diffMin = (Date.now() - ts) / 60000;
+    const age = diffMin < 1 ? "방금 전" :
+                diffMin < 60 ? `${Math.floor(diffMin)}분 전` :
+                diffMin < 1440 ? `${Math.floor(diffMin / 60)}시간 전` :
+                `${Math.floor(diffMin / 1440)}일 전`;
+    if (diffMin <= 5) return { cls: "online", label: "Online", age };
+    if (diffMin <= 15) return { cls: "stale", label: "Stale", age };
+    return { cls: "offline", label: "Offline", age };
+  }
+
+  function renderDevices(items) {
+    let online = 0, stale = 0, offline = 0;
+
+    if (!items.length) {
+      els.statTotal.textContent = "0";
+      els.statOnline.textContent = "0";
+      els.statStale.textContent = "0";
+      els.statOffline.textContent = "0";
+      els.cards.innerHTML = `<div class="empty">일치하는 <code>*_status.json</code> 파일이 없습니다.<br>우측 <strong>Gist 설정</strong>에서 ID와 토큰을 입력해 주세요.</div>`;
+      return;
+    }
+
+    const html = items.map(({ file, data }) => {
+      const hostname = data.hostname || data.name || file.replace(/\.json$/i, "");
+      const device = data.device || data.type || "";
+      const os = data.os || "";
+      const ip = data.ip || "N/A";
+      const ssid = data.ssid || "";
+      const user = data.user || "admin";
+      const updatedRaw = data.updated_at || data.timestamp || "";
+      const st = parseStatus(updatedRaw);
+
+      if (st.cls === "online") online++;
+      else if (st.cls === "stale") stale++;
+      else offline++;
+
+      const metricPairs = [
+        ["온도", data.temp],
+        ["전압/쓰로틀", data.throttled],
+        ["RAM", data.ram || data.memory],
+        ["Disk", data.disk]
+      ].filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
+
+      const svc = data.services || {};
+      const actions = [];
+      if (ip && ip !== "N/A") {
+        actions.push(`<button data-copy="${escapeHtml(ip)}" data-label="IP">IP 복사</button>`);
+        const sshPort = svc.ssh || 22;
+        const sshCmd = sshPort === 22 ? `ssh ${user}@${ip}` : `ssh -p ${sshPort} ${user}@${ip}`;
+        actions.push(`<button data-copy="${escapeHtml(sshCmd)}" data-label="SSH 명령">SSH 복사</button>`);
+        if (svc.ttyd) {
+          actions.push(`<a class="btn" href="http://${encodeURIComponent(ip)}:${encodeURIComponent(svc.ttyd)}" target="_blank" rel="noopener">ttyd 열기 ↗</a>`);
+        }
+        if (svc.rdp) {
+          actions.push(`<button data-copy="${escapeHtml(ip + ":" + svc.rdp)}" data-label="RDP 주소">RDP (${escapeHtml(svc.rdp)})</button>`);
+        }
+        if (svc.vnc) {
+          actions.push(`<button data-copy="${escapeHtml(ip + ":" + svc.vnc)}" data-label="VNC 주소">VNC (${escapeHtml(svc.vnc)})</button>`);
+        }
+        if (svc.http) {
+          const url = svc.http == 80 ? `http://${ip}` : `http://${ip}:${svc.http}`;
+          actions.push(`<a class="btn" href="${escapeHtml(url)}" target="_blank" rel="noopener">Web UI ↗</a>`);
+        }
+      }
+
+      const throttledWarn = data.throttled && data.throttled !== "0x0" && data.throttled !== "N/A"
+        ? ` style="color:var(--amber)"` : "";
+
+      return `
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="device-title">${escapeHtml(hostname)}</div>
+              <div class="device-meta">${escapeHtml([device, os].filter(Boolean).join(" · ") || "등록된 기기")}</div>
+            </div>
+            <span class="badge ${st.cls}"><span class="dot"></span>${st.label}</span>
+          </div>
+
+          <div class="ip-box">
+            <span class="ip-text">${escapeHtml(ip)}</span>
+            ${ssid ? `<span class="ssid-tag">${escapeHtml(ssid)}</span>` : ""}
+          </div>
+
+          ${metricPairs.length ? `
+          <div class="metrics">
+            ${metricPairs.map(([k, v]) => `
+              <div class="metric">
+                <div class="metric-k">${escapeHtml(k)}</div>
+                <div class="metric-v"${k === "전압/쓰로틀" ? throttledWarn : ""}>${escapeHtml(v)}</div>
+              </div>
+            `).join("")}
+          </div>` : ""}
+
+          ${actions.length ? `<div class="actions">${actions.join("")}</div>` : ""}
+
+          <div class="card-foot">
+            <span class="file-chip">${escapeHtml(file)}</span>
+            <span title="${escapeHtml(updatedRaw)}">갱신: ${escapeHtml(st.age)}</span>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    els.cards.innerHTML = html;
+    els.statTotal.textContent = items.length;
+    els.statOnline.textContent = online;
+    els.statStale.textContent = stale;
+    els.statOffline.textContent = offline;
+
+    els.cards.querySelectorAll("button[data-copy]").forEach(btn => {
+      btn.addEventListener("click", () => copyText(btn.dataset.copy, btn.dataset.label));
+    });
+  }
+
+  function setBanner(text, kind = "") {
+    els.banner.className = "banner" + (kind ? ` ${kind}` : "");
+    els.bannerText.textContent = text;
+    els.lastSync.textContent = new Date().toLocaleTimeString("ko-KR");
+  }
+
+  async function loadGist() {
+    if (state.demo) {
+      setBanner("미리보기(Demo) 데이터 표시 중 — 우측 'Gist 설정'에서 Gist ID와 토큰을 연결하세요.", "warn");
+      renderDevices(getDemoData());
+      return;
+    }
+
+    if (!state.gistId) {
+      setBanner("Gist ID가 비어 있습니다. 우측 'Gist 설정'에서 입력해 주세요.", "warn");
+      renderDevices([]);
+      return;
+    }
+
+    try {
+      const headers = { "Accept": "application/vnd.github+json" };
+      if (state.token) headers["Authorization"] = `token ${state.token}`;
+
+      const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(state.gistId)}`, {
+        headers,
+        cache: "no-store"
+      });
+
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          throw new Error(`인증 실패 (${res.status}) — 토큰의 gist 권한을 확인하세요.`);
+        }
+        throw new Error(`Gist 조회 실패 (HTTP ${res.status})`);
+      }
+
+      const gist = await res.json();
+      const files = gist.files || {};
+      const matched = Object.entries(files)
+        .filter(([name]) => /(^|_)status.*\.json$|_status\.json$/i.test(name))
+        .map(([name, info]) => {
+          try {
+            return { file: name, data: JSON.parse(info.content || "{}") };
+          } catch {
+            return { file: name, data: { hostname: name, ip: "JSON 오류" } };
+          }
+        })
+        .sort((a, b) => a.file.localeCompare(b.file));
+
+      setBanner(
+        state.token
+          ? `Live Gist 연결됨 · 자동 인식 ${matched.length}대`
+          : `Live Gist (토큰 없음 · 공개/무인증) · 자동 인식 ${matched.length}대`
+      );
+      renderDevices(matched);
+    } catch (err) {
+      setBanner(`연결 오류: ${err.message} — '미리보기 모드'로 화면을 먼저 볼 수 있습니다.`, "error");
+    }
+  }
+
+  function startTimer() {
+    clearInterval(state.timer);
+    if (state.autoRefresh) state.timer = setInterval(loadGist, 60000);
+  }
+
+  els.demoBtn.addEventListener("click", () => {
+    state.demo = !state.demo;
+    els.demoBtn.classList.toggle("active", state.demo);
+    els.demoBtn.textContent = state.demo ? "Live로 전환" : "미리보기 모드";
+    loadGist();
+  });
+
+  els.autoBtn.addEventListener("click", () => {
+    state.autoRefresh = !state.autoRefresh;
+    els.autoBtn.classList.toggle("active", state.autoRefresh);
+    els.autoBtn.textContent = state.autoRefresh ? "자동 갱신 (60s)" : "자동 갱신 꺼짐";
+    startTimer();
+  });
+
+  els.refreshBtn.addEventListener("click", loadGist);
+
+  els.settingsBtn.addEventListener("click", () => {
+    els.gistIdInput.value = state.gistId;
+    els.tokenInput.value = state.token;
+    els.modalBackdrop.classList.add("open");
+  });
+
+  els.cancelModalBtn.addEventListener("click", () => els.modalBackdrop.classList.remove("open"));
+  els.modalBackdrop.addEventListener("click", e => {
+    if (e.target === els.modalBackdrop) els.modalBackdrop.classList.remove("open");
+  });
+
+  els.saveModalBtn.addEventListener("click", () => {
+    state.gistId = els.gistIdInput.value.trim();
+    state.token = els.tokenInput.value.trim();
+    if (state.gistId) localStorage.setItem(LS_GIST, state.gistId);
+    else localStorage.removeItem(LS_GIST);
+    if (state.token) localStorage.setItem(LS_TOKEN, state.token);
+    else localStorage.removeItem(LS_TOKEN);
+    state.demo = false;
+    els.demoBtn.classList.remove("active");
+    els.demoBtn.textContent = "미리보기 모드";
+    els.modalBackdrop.classList.remove("open");
+    showToast("설정 저장됨");
+    loadGist();
+  });
+
+  els.clearTokenBtn.addEventListener("click", () => {
+    state.gistId = "";
+    state.token = "";
+    els.gistIdInput.value = "";
+    els.tokenInput.value = "";
+    localStorage.removeItem(LS_GIST);
+    localStorage.removeItem(LS_TOKEN);
+    showToast("저장된 정보 삭제됨");
+  });
+
+  if (!state.gistId) {
+    state.demo = true;
+    els.demoBtn.classList.add("active");
+    els.demoBtn.textContent = "Live로 전환";
+  }
+  loadGist();
+  startTimer();
+})();
+</script>
+</body>
+</html>
